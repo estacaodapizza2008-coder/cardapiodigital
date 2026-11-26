@@ -1,3 +1,8 @@
+// Preço no padrão brasileiro: 18,00 (vírgula) e 1.234,50 (ponto nos milhares).
+function brl(valor) {
+    return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 let PRODUTOS = { sabores: [], bordas: [], bebidas: [], outros: [] };
 let PRECOS_PIZZA = [];
 let PROMOCOES = []; // promoções ativas: pizza de tamanho/sabores fixos e preço "de/por"
@@ -213,15 +218,15 @@ function renderizarPromocoesCliente() {
             .filter(Boolean)
             .join(', ');
         return `
-            <button class="linha-produto" data-promocao-id="${promo.id}">
+            <button class="linha-produto linha-ticket" data-promocao-id="${promo.id}">
                 <div class="linha-produto-imagem">${iconeOuImagemTamanho(promo.fatias)}</div>
                 <div class="linha-produto-info">
                     <div class="linha-produto-nome">${escapeHtml(promo.nome)} (${promo.fatias} fatias)</div>
                     <div class="linha-produto-desc">${escapeHtml(nomesSabores)}</div>
                 </div>
                 <span class="card-preco card-preco-promo">
-                    <s>R$ ${Number(promo.preco_de).toFixed(2)}</s>
-                    R$ ${Number(promo.preco_por).toFixed(2)}
+                    <s>R$ ${brl(promo.preco_de)}</s>
+                    <b>R$ ${brl(promo.preco_por)}</b>
                 </span>
                 <span class="seta-linha" aria-hidden="true">›</span>
             </button>
@@ -250,13 +255,13 @@ function renderizarTamanhos() {
         if (precos.length === 0) return '';
         const menorPreco = Math.min(...precos);
         return `
-            <button class="linha-produto" data-fatias="${fatias}">
+            <button class="linha-produto linha-ticket" data-fatias="${fatias}">
                 <div class="linha-produto-imagem">${iconeOuImagemTamanho(fatias)}</div>
                 <div class="linha-produto-info">
                     <div class="linha-produto-nome">${fatias} fatias</div>
                     <div class="linha-produto-desc">Escolha o tipo e os sabores</div>
                 </div>
-                <span class="card-preco">a partir de R$ ${menorPreco.toFixed(2)}</span>
+                <span class="card-preco"><small>a partir de</small><b>R$ ${brl(menorPreco)}</b></span>
                 <span class="seta-linha" aria-hidden="true">›</span>
             </button>
         `;
@@ -278,7 +283,7 @@ function renderizarBebidas() {
         <div class="linha-produto linha-produto-simples linha-produto-clicavel" data-bebida-id="${b.id}" role="button" tabindex="0">
             <div class="linha-produto-imagem">${iconeOuImagemProduto(b, ICONES.bebida)}</div>
             <div class="linha-produto-info"><div class="linha-produto-nome">${b.nome}</div></div>
-            <span class="card-preco">R$ ${Number(b.preco_base).toFixed(2)}</span>
+            <span class="card-preco">R$ ${brl(b.preco_base)}</span>
             <span class="badge-qtd-rapida oculto" data-badge-bebida="${b.id}"></span>
             <span class="icone icone-add-rapido">${ICONES.mais}</span>
         </div>
@@ -307,7 +312,7 @@ function renderizarOutros() {
                 <div class="linha-produto-nome">${o.nome}</div>
                 ${o.descricao ? `<div class="linha-produto-desc">${escapeHtml(o.descricao)}</div>` : ''}
             </div>
-            <span class="card-preco">R$ ${Number(o.preco_base).toFixed(2)}</span>
+            <span class="card-preco">R$ ${brl(o.preco_base)}</span>
             <span class="badge-qtd-rapida oculto" data-badge-outro="${o.id}"></span>
             <span class="icone icone-add-rapido">${ICONES.mais}</span>
         </div>
@@ -349,7 +354,7 @@ function abrirFichaProduto(fatias) {
 
     const selectBorda = document.getElementById('sheet-borda');
     selectBorda.innerHTML = '<option value="">Sem borda</option>' + PRODUTOS.bordas.map(b =>
-        `<option value="${b.id}" data-preco="${b.preco_base}">${b.nome} (+R$ ${Number(b.preco_base).toFixed(2)})</option>`
+        `<option value="${b.id}" data-preco="${b.preco_base}">${b.nome} (+R$ ${brl(b.preco_base)})</option>`
     ).join('');
 
     document.getElementById('sheet-fundo-produto').classList.remove('oculto');
@@ -370,7 +375,7 @@ function abrirFichaPromocao(promocaoId) {
 
     const selectBorda = document.getElementById('sheet-borda');
     selectBorda.innerHTML = '<option value="">Sem borda</option>' + PRODUTOS.bordas.map(b =>
-        `<option value="${b.id}" data-preco="${b.preco_base}">${b.nome} (+R$ ${Number(b.preco_base).toFixed(2)})</option>`
+        `<option value="${b.id}" data-preco="${b.preco_base}">${b.nome} (+R$ ${brl(b.preco_base)})</option>`
     ).join('');
 
     document.getElementById('sheet-fundo-produto').classList.remove('oculto');
@@ -458,14 +463,14 @@ function atualizarPrecoSheet() {
     const el = document.getElementById('sheet-preco');
 
     if (promocao) {
-        el.innerHTML = `<span class="etiqueta-preco-promo"><s>R$ ${Number(promocao.preco_de).toFixed(2)}</s> R$ ${Number(promocao.preco_por).toFixed(2)}</span>`;
+        el.innerHTML = `<span class="etiqueta-preco-promo"><s>R$ ${brl(promocao.preco_de)}</s> R$ ${brl(promocao.preco_por)}</span>`;
         return;
     }
 
     if (selecionados.size === 0) {
         const preco = obterPreco(categoriaAtiva, fatias);
         el.innerHTML = preco !== null
-            ? `<span class="etiqueta-preco">a partir de R$ ${preco.toFixed(2)}</span>`
+            ? `<span class="etiqueta-preco">a partir de R$ ${brl(preco)}</span>`
             : '<span class="erro">Preço não configurado.</span>';
         return;
     }
@@ -478,7 +483,7 @@ function atualizarPrecoSheet() {
     }
     const maiorPreco = Math.max(...precos);
     const misturouCategorias = categoriasEnvolvidas.length > 1;
-    el.innerHTML = `<span class="etiqueta-preco">R$ ${maiorPreco.toFixed(2)}</span>` +
+    el.innerHTML = `<span class="etiqueta-preco">R$ ${brl(maiorPreco)}</span>` +
         (misturouCategorias ? ' <small class="aviso-preco-misto">(preço da categoria mais cara)</small>' : '');
 }
 
@@ -650,7 +655,7 @@ function atualizarBarraCarrinho() {
     }
     barra.classList.remove('oculto');
     document.getElementById('carrinho-resumo').textContent =
-        `${totalItens} ${totalItens === 1 ? 'item' : 'itens'} · R$ ${calcularTotalCarrinho().toFixed(2)}`;
+        `${totalItens} ${totalItens === 1 ? 'item' : 'itens'} · R$ ${brl(calcularTotalCarrinho())}`;
 }
 
 // ---------- Carrinho / checkout ----------
@@ -673,7 +678,7 @@ function renderizarCarrinho() {
             <div class="linha-item-carrinho">
                 <div class="linha-item-info">
                     <strong>${escapeHtml(item._nome)}</strong>
-                    <div class="preco-item">R$ ${(item._preco * item.quantidade).toFixed(2)}</div>
+                    <div class="preco-item">R$ ${brl(item._preco * item.quantidade)}</div>
                 </div>
                 <div class="stepper-carrinho">
                     <button type="button" class="btn-qtd" onclick="alterarQuantidadeCarrinho(${i}, -1)" aria-label="Diminuir quantidade">−</button>
@@ -689,7 +694,7 @@ function renderizarCarrinho() {
     const linhaTaxa = document.getElementById('linha-taxa-entrega');
     if (taxa > 0) {
         linhaTaxa.classList.remove('oculto');
-        document.getElementById('valor-taxa-entrega').textContent = `R$ ${taxa.toFixed(2)}`;
+        document.getElementById('valor-taxa-entrega').textContent = `R$ ${brl(taxa)}`;
     } else {
         linhaTaxa.classList.add('oculto');
     }
@@ -699,12 +704,12 @@ function renderizarCarrinho() {
     if (CUPOM_APLICADO && desconto > 0) {
         linhaDesconto.classList.remove('oculto');
         document.getElementById('codigo-cupom-aplicado').textContent = CUPOM_APLICADO.codigo;
-        document.getElementById('valor-desconto').textContent = `-R$ ${desconto.toFixed(2)}`;
+        document.getElementById('valor-desconto').textContent = `-R$ ${brl(desconto)}`;
     } else {
         linhaDesconto.classList.add('oculto');
     }
 
-    document.getElementById('carrinho-total').textContent = `R$ ${calcularTotalCarrinho().toFixed(2)}`;
+    document.getElementById('carrinho-total').textContent = `R$ ${brl(calcularTotalCarrinho())}`;
 }
 
 // Confere o cupom com o servidor e, se válido, guarda em CUPOM_APLICADO pra
@@ -727,7 +732,7 @@ async function aplicarCupom() {
             body: JSON.stringify({ codigo, subtotal: calcularSubtotalCarrinho() })
         });
         CUPOM_APLICADO = resultado;
-        exibirMensagemCupom(`Cupom ${resultado.codigo} aplicado! -R$ ${resultado.desconto.toFixed(2)}`, true);
+        exibirMensagemCupom(`Cupom ${resultado.codigo} aplicado! -R$ ${brl(resultado.desconto)}`, true);
     } catch (err) {
         CUPOM_APLICADO = null;
         exibirMensagemCupom(err.message, false);
@@ -938,7 +943,7 @@ function mostrarTelaSucesso(resultado, formaPagamento, nome) {
 
     document.getElementById('numero-pedido-sucesso').textContent = String(resultado.numeroPedidoDia).padStart(4, '0');
     document.getElementById('texto-sucesso').textContent =
-        `Obrigado, ${nome}! Total: R$ ${Number(resultado.total).toFixed(2)}.`;
+        `Obrigado, ${nome}! Total: R$ ${brl(resultado.total)}.`;
 
     const blocoWhatsapp = document.getElementById('bloco-whatsapp-pix');
     if (formaPagamento === 'pix' && CONFIG_LOJA.whatsapp_numero) {
@@ -1118,7 +1123,7 @@ function exibirResultadoRastreio(pedido) {
         }
         return `<p>${item.quantidade}x ${escapeHtml(item.nome_item || '')}</p>`;
     }).join('');
-    document.getElementById('rastreio-total').textContent = `Total: R$ ${Number(pedido.total).toFixed(2).replace('.', ',')}`;
+    document.getElementById('rastreio-total').textContent = `Total: R$ ${brl(pedido.total)}`;
 
     atualizarEtapaStatus(pedido.status);
 }

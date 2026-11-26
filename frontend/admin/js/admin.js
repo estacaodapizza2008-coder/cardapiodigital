@@ -68,7 +68,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-restaurar-cores').addEventListener('click', restaurarCores);
     document.getElementById('busca-cardapio-admin').addEventListener('input', aplicarFiltroCardapio);
 
-    if (getToken()) iniciarPainel();
+    // Se o login guardado já venceu (o token dura 8 horas), vai direto pra tela
+    // de login em vez de abrir o painel cheio de erros.
+    if (getToken()) {
+        if (tokenExpirado(getToken())) aoExpirarSessao();
+        else iniciarPainel();
+    }
 });
 
 // O navegador bloqueia som tocado automaticamente (ex: quando chega um pedido
@@ -147,6 +152,15 @@ function logout() {
     document.getElementById('tela-login').style.display = 'flex';
 }
 
+// Chamada por apiFetch (api.js) quando o servidor responde 401 e pelo socket
+// quando ele recusa o token: volta pra tela de login com um aviso claro.
+function aoExpirarSessao() {
+    logout();
+    const erroEl = document.getElementById('login-erro');
+    erroEl.textContent = 'Sua sessão expirou. Entre novamente.';
+    erroEl.style.display = 'block';
+}
+
 async function iniciarPainel() {
     document.getElementById('tela-login').style.display = 'none';
     document.getElementById('painel').style.display = 'flex';
@@ -193,6 +207,13 @@ async function tentarCarregar(fn, nomeParaErro) {
 
 function conectarSocket() {
     socket = io(SOCKET_URL, { auth: { token: getToken() } });
+
+    // O servidor recusa o socket quando o token venceu: pede login de novo
+    // (e para de tentar reconectar) em vez de ficar falhando em silêncio.
+    socket.on('connect_error', (err) => {
+        console.error('Falha na conexão em tempo real:', err.message);
+        if (/token/i.test(err.message)) aoExpirarSessao();
+    });
 
     socket.on('novoPedido', (dadosDoPedido) => {
         document.getElementById('som-sino').play().catch(() => {});

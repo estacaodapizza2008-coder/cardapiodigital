@@ -13,6 +13,10 @@ document.addEventListener('DOMContentLoaded', () => {
             '<p class="erro">Faça login no painel administrativo primeiro.</p>';
         return;
     }
+    if (tokenExpirado(getToken())) {
+        aoExpirarSessao();
+        return;
+    }
 
     conectarSocketCozinha();
     carregarPedidosCozinha();
@@ -73,8 +77,24 @@ function tentarAutoativarSom() {
     }).catch(() => {});
 }
 
+// Chamada por apiFetch (api.js) quando o login venceu, e pelo socket quando
+// ele recusa o token.
+function aoExpirarSessao() {
+    localStorage.removeItem('pizzaria_token');
+    document.getElementById('lista-cozinha').innerHTML =
+        '<p class="erro">Sua sessão expirou. Entre no painel administrativo novamente e depois reabra esta tela.</p>';
+}
+
 function conectarSocketCozinha() {
     const socket = io(SOCKET_URL, { auth: { token: getToken() } });
+
+    socket.on('connect_error', (err) => {
+        console.error('Falha na conexão em tempo real:', err.message);
+        if (/token/i.test(err.message)) {
+            socket.disconnect();
+            aoExpirarSessao();
+        }
+    });
 
     socket.on('novoPedido', () => {
         document.getElementById('som-sino').play().catch(() => {});
@@ -91,6 +111,7 @@ async function carregarPedidosCozinha() {
         const relevantes = pedidos.filter(p => ['pendente', 'preparo'].includes(p.status));
         renderizar(relevantes);
     } catch (err) {
+        if (!getToken()) return; // sessão expirou: aoExpirarSessao já mostrou o aviso
         document.getElementById('lista-cozinha').innerHTML = `<p class="erro">${err.message}</p>`;
     }
 }
