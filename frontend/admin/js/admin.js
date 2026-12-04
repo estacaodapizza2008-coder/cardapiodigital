@@ -35,6 +35,7 @@ function atualizarBotaoTema(ativo) {
 document.addEventListener('DOMContentLoaded', () => {
     aplicarIcones();
     aplicarTemaSalvo();
+    configurarChat();
 
     document.getElementById('btn-login').addEventListener('click', login);
     document.getElementById('btn-logout').addEventListener('click', logout);
@@ -113,6 +114,98 @@ function tentarAutoativarSom() {
         marcarBotaoSomAtivado();
     }).catch(() => {
         // Navegador ainda bloqueou dessa vez - botão continua ativo pra clicar manualmente.
+    });
+}
+
+// ---------- Assistente (Gemini) ----------
+// A conversa fica só na memória desta página (some ao recarregar). Quem fala
+// com o Gemini é o servidor; aqui só mandamos o texto e mostramos a resposta.
+let CHAT_HISTORICO = [];   // [{ papel: 'user'|'model', texto }]
+let CHAT_OCUPADO = false;
+
+function chatAdicionar(papel, texto) {
+    const lista = document.getElementById('chat-mensagens');
+    const vazio = document.getElementById('chat-vazio');
+    if (vazio) vazio.style.display = 'none';
+    const el = document.createElement('div');
+    el.className = `chat-msg chat-msg-${papel}`;
+    el.textContent = texto; // textContent: nada do que vem da IA vira HTML
+    lista.appendChild(el);
+    lista.scrollTop = lista.scrollHeight;
+    return el;
+}
+
+function chatAdicionarProposta(prop) {
+    const lista = document.getElementById('chat-mensagens');
+    const card = document.createElement('div');
+    card.className = 'chat-proposta';
+    const titulo = document.createElement('strong');
+    titulo.textContent = prop.titulo;
+    card.appendChild(titulo);
+    prop.linhas.forEach(l => { const p = document.createElement('p'); p.textContent = l; card.appendChild(p); });
+    const acoes = document.createElement('div');
+    acoes.className = 'chat-proposta-acoes';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Confirmar';
+    const nao = document.createElement('button'); nao.type = 'button'; nao.textContent = 'Descartar'; nao.className = 'btn-secundario-admin';
+    const resultado = document.createElement('p'); resultado.className = 'chat-proposta-resultado';
+    acoes.append(ok, nao);
+    card.append(acoes, resultado);
+
+    const encerrar = (texto, erro) => { acoes.remove(); resultado.textContent = texto; resultado.classList.toggle('erro', !!erro); card.classList.add(erro ? 'chat-proposta-erro' : 'chat-proposta-feita'); };
+    ok.addEventListener('click', async () => {
+        ok.disabled = nao.disabled = true;
+        try {
+            const r = await apiFetch('/agente/confirmar', { method: 'POST', body: JSON.stringify({ id: prop.id }) });
+            encerrar('✓ ' + r.mensagem, false);
+            // Atualiza as outras abas pra já mostrarem o que mudou
+            [carregarProdutosAdmin, carregarPrecosAdmin, carregarPromocoes, carregarConfiguracoes, carregarPedidos]
+                .forEach(fn => { try { Promise.resolve(fn()).catch(() => {}); } catch (e) { /* a aba atualiza ao abrir */ } });
+        } catch (err) { encerrar('Não aplicado: ' + err.message, true); }
+    });
+    nao.addEventListener('click', async () => {
+        ok.disabled = nao.disabled = true;
+        apiFetch('/agente/descartar', { method: 'POST', body: JSON.stringify({ id: prop.id }) }).catch(() => {});
+        encerrar('Descartada.', false);
+    });
+    lista.appendChild(card);
+    lista.scrollTop = lista.scrollHeight;
+}
+
+async function chatEnviar(texto) {
+    texto = (texto || '').trim();
+    if (!texto || CHAT_OCUPADO) return;
+    CHAT_OCUPADO = true;
+    const botao = document.getElementById('chat-enviar');
+    botao.disabled = true; botao.textContent = 'Pensando…';
+    chatAdicionar('user', texto);
+    const entrada = document.getElementById('chat-entrada');
+    entrada.value = ''; entrada.style.height = '';
+    try {
+        const r = await apiFetch('/agente/mensagem', { method: 'POST', body: JSON.stringify({ mensagem: texto, historico: CHAT_HISTORICO }) });
+        CHAT_HISTORICO.push({ papel: 'user', texto }, { papel: 'model', texto: r.resposta });
+        CHAT_HISTORICO = CHAT_HISTORICO.slice(-12);
+        chatAdicionar('model', r.resposta);
+        (r.propostas || []).forEach(chatAdicionarProposta);
+    } catch (err) {
+        chatAdicionar('erro', err.message);
+    } finally {
+        CHAT_OCUPADO = false;
+        botao.disabled = false; botao.textContent = 'Enviar';
+        entrada.focus();
+    }
+}
+
+function configurarChat() {
+    document.getElementById('chat-form').addEventListener('submit', e => { e.preventDefault(); chatEnviar(document.getElementById('chat-entrada').value); });
+    const entrada = document.getElementById('chat-entrada');
+    // Enter envia; Shift+Enter quebra linha. A caixa cresce até 6 linhas.
+    entrada.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chatEnviar(entrada.value); } });
+    entrada.addEventListener('input', () => { entrada.style.height = 'auto'; entrada.style.height = Math.min(entrada.scrollHeight, 140) + 'px'; });
+    document.querySelectorAll('.chat-sugestao').forEach(b => b.addEventListener('click', () => chatEnviar(b.textContent)));
+    document.getElementById('chat-limpar').addEventListener('click', () => {
+        CHAT_HISTORICO = [];
+        document.querySelectorAll('#chat-mensagens .chat-msg, #chat-mensagens .chat-proposta').forEach(el => el.remove());
+        document.getElementById('chat-vazio').style.display = '';
     });
 }
 

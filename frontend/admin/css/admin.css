@@ -299,3 +299,42 @@ table#tabela-precos input { width: 78px; padding: 5px; text-align: center; borde
 
     .card-login { padding: 26px 20px; }
 }
+
+/* ---------- Assistente (chat com o Gemini) ---------- */
+.chat-agente { max-width: 760px; display: flex; flex-direction: column; gap: 10px; }
+.chat-mensagens {
+    min-height: 260px; max-height: 58vh; overflow-y: auto; padding: 14px;
+    background: var(--cor-superficie); border: 1px solid var(--cor-borda-suave); border-radius: 10px;
+    display: flex; flex-direction: column; gap: 10px;
+}
+.chat-vazio { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; color: #6b6459; }
+.chat-vazio p { margin: 0 0 2px; }
+.chat-sugestao {
+    text-align: left; background: var(--cor-papel); border: 1px dashed var(--cor-terracota); color: inherit;
+    border-radius: 8px; padding: 9px 12px; font-size: 14px; cursor: pointer; max-width: 100%;
+}
+.chat-sugestao:hover { background: var(--cor-creme); }
+.chat-msg { max-width: 85%; padding: 10px 13px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; font-size: 15px; }
+.chat-msg-user { align-self: flex-end; background: var(--cor-verde-escuro); color: #fff; border-bottom-right-radius: 3px; }
+.chat-msg-model { align-self: flex-start; background: var(--cor-papel); border-bottom-left-radius: 3px; }
+.chat-msg-erro { align-self: flex-start; background: #fbe9ec; color: var(--cor-vermelho-escuro); border: 1px solid var(--cor-vermelho); }
+.chat-proposta {
+    align-self: flex-start; width: min(100%, 460px); background: #fffdf5; border: 2px dashed var(--cor-dourado);
+    border-radius: 10px; padding: 12px 14px;
+}
+.chat-proposta strong { display: block; margin-bottom: 4px; color: var(--cor-verde-escuro); }
+.chat-proposta p { margin: 3px 0; font-size: 14px; overflow-wrap: anywhere; }
+.chat-proposta-acoes { display: flex; gap: 8px; margin-top: 10px; }
+.chat-proposta-acoes button { flex: 1; padding: 10px; min-height: 42px; border: none; border-radius: 6px; background: var(--cor-verde); color: #fff; font-weight: 700; cursor: pointer; }
+.chat-proposta-acoes button:disabled { opacity: .5; cursor: default; }
+.chat-proposta-feita { border-style: solid; border-color: var(--cor-verde); }
+.chat-proposta-erro { border-style: solid; border-color: var(--cor-vermelho); }
+.chat-proposta-resultado { font-weight: 600; margin-top: 8px !important; }
+.chat-form { display: flex; gap: 8px; align-items: flex-end; }
+.chat-form textarea {
+    flex: 1; resize: none; padding: 11px 12px; font: inherit; font-size: 16px; border-radius: 10px;
+    border: 1.5px solid var(--cor-borda-suave); background: var(--cor-superficie); color: inherit; max-height: 140px;
+}
+.chat-form button { padding: 0 20px; min-height: 46px; border: none; border-radius: 10px; background: var(--cor-verde-escuro); color: #fff; font-weight: 700; cursor: pointer; }
+.chat-form button:disabled { opacity: .6; cursor: default; }
+.chat-limpar { align-self: flex-start; padding: 7px 12px; border-radius: 6px; cursor: pointer; background: transparent; }

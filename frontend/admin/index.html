@@ -45,6 +45,7 @@
                 <button class="aba-btn ativa" data-aba="pedidos"><span class="icone" data-icone="caixa"></span><span class="rotulo-aba">Pedidos</span></button>
                 <button class="aba-btn" data-aba="historico"><span class="icone" data-icone="relogio"></span><span class="rotulo-aba">Histórico</span></button>
                 <button class="aba-btn" data-aba="novo-pedido"><span class="icone" data-icone="mais"></span><span class="rotulo-aba">Criar Pedido</span></button>
+                <button class="aba-btn" data-aba="assistente"><span class="icone" data-icone="estrela"></span><span class="rotulo-aba">Assistente</span></button>
                 <button class="aba-btn" data-aba="cardapio"><span class="icone" data-icone="ferramentas"></span><span class="rotulo-aba">Cardápio</span></button>
                 <button class="aba-btn" data-aba="precos"><span class="icone" data-icone="cifrao"></span><span class="rotulo-aba">Preços</span></button>
                 <button class="aba-btn" data-aba="cupons"><span class="icone" data-icone="etiqueta"></span><span class="rotulo-aba">Cupons</span></button>
@@ -146,6 +147,27 @@
         </section>
 
         <!-- ABA: Gerenciar cardápio -->
+        <section id="aba-assistente" class="aba-conteudo" style="display:none;">
+            <h3>Assistente (Gemini)</h3>
+            <p class="dica">Peça em texto: mudar preço, tirar um sabor do ar, criar promoção, escrever descrição ou montar um pedido. O assistente só propõe: nada muda até você tocar em Confirmar.</p>
+            <div class="chat-agente">
+                <div class="chat-mensagens" id="chat-mensagens" aria-live="polite">
+                    <div class="chat-vazio" id="chat-vazio">
+                        <p>Experimente:</p>
+                        <button type="button" class="chat-sugestao">Quanto custa cada pizza hoje?</button>
+                        <button type="button" class="chat-sugestao">Tire o sabor Calabresa do cardápio</button>
+                        <button type="button" class="chat-sugestao">Escreva uma descrição para a Mussarela</button>
+                        <button type="button" class="chat-sugestao">Monte um pedido: 1 pizza de 8 fatias de calabresa e 2 Coca-Cola 2L para Maria, retirada, pix</button>
+                    </div>
+                </div>
+                <form class="chat-form" id="chat-form">
+                    <textarea id="chat-entrada" rows="1" maxlength="2000" placeholder="Escreva o que você precisa…" aria-label="Mensagem para o assistente"></textarea>
+                    <button type="submit" id="chat-enviar">Enviar</button>
+                </form>
+                <button type="button" class="btn-secundario-admin chat-limpar" id="chat-limpar">Limpar conversa</button>
+            </div>
+        </section>
+
         <section id="aba-cardapio" class="aba-conteudo" style="display:none;">
             <div class="painel-card">
                 <h4 class="titulo-card">Seções do Cardápio</h4>

@@ -1,28 +1,18 @@
-// Preço no padrão brasileiro: 18,00 (vírgula) e 1.234,50 (ponto nos milhares).
 function brl(valor) {
     return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 let PRODUTOS = { sabores: [], bordas: [], bebidas: [], outros: [] };
 let PRECOS_PIZZA = [];
-let PROMOCOES = []; // promoções ativas: pizza de tamanho/sabores fixos e preço "de/por"
+let PROMOCOES = []; 
 let CONFIG_LOJA = {};
-let IMAGENS_TAMANHO = {}; // { 4: 'data:image/...', 6: ..., ... } - base64 vindo do banco
-let CARRINHO = []; // itens acumulados: { tipo_item, pizza_categoria, fatias, sabor_ids, borda_id, quantidade, _nome, _preco }
-// { categoriaAtiva, fatias, selecionados } - contexto da ficha de produto aberta.
-// "categoriaAtiva" é só a aba visível no momento; "selecionados" é um Map
-// sabor_id -> categoria com TODOS os sabores escolhidos, de qualquer aba,
-// que é o que permite montar uma pizza com sabores de categorias diferentes
-// (ex: 1 tradicional + 1 doce) sem perder a marcação ao trocar de aba.
+let IMAGENS_TAMANHO = {};
+let CARRINHO = []; 
 let SABOR_ATUAL = null;
-let CUPOM_APLICADO = null; // { codigo, tipo, valor, desconto } - null se nenhum cupom válido aplicado
-
-// Seções do cardápio (Tradicional, Especial, Doce... ou as que o admin criar),
-// já na ordem definida no painel: [{ id, nome, ordem }]
+let CUPOM_APLICADO = null;
 let SECOES = [];
 
-// A barra de categorias gruda logo abaixo do topo. A altura do topo muda (nome em 1 ou 2 linhas,
-// celular ou computador), então é medida de verdade em vez de fixada no CSS.
+
 function medirTopo() {
     const topo = document.querySelector('.topo-loja');
     if (!topo) return;

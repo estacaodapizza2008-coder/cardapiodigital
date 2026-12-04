@@ -82,4 +82,13 @@ const limitarCadastro = rateLimit({
     message: { erro: 'Muitas tentativas de cadastro. Tente novamente mais tarde.' }
 });
 
-module.exports = { limitarLogin, limitarCriacaoPedido, limitarGeral, limitarBuscaCliente, limitarStatusPedido, limitarValidacaoCupom, limitarCadastro };
+// Agente de IA do painel: cada mensagem gasta cota da chave do Gemini.
+const limitarAgente = rateLimit({
+    windowMs: 60 * 1000,
+    max: 12,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { erro: 'Muitas mensagens para o agente em pouco tempo. Aguarde um minuto.' }
+});
+
+module.exports = { limitarAgente, limitarLogin, limitarCriacaoPedido, limitarGeral, limitarBuscaCliente, limitarStatusPedido, limitarValidacaoCupom, limitarCadastro };

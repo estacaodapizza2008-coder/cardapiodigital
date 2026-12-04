@@ -519,3 +519,34 @@ exports.excluirPedido = async (req, res) => {
         res.status(500).json({ erro: 'Erro ao excluir pedido.' });
     }
 };
+
+// Usado pelo agente de IA do painel (controllers/agenteController.js), só
+// depois que o dono confirmou o pedido na tela. Passa pelas MESMAS validações
+// e pelo MESMO cálculo de preço do pedido normal - o agente nunca define preço.
+exports.criarPedidoPeloAgente = async (reqLike) => {
+    const erros = validarEstrutura(reqLike.body);
+    if (erros.length > 0) return { status: 400, corpo: { erro: erros.join(' ') } };
+    return processarECriarPedido(reqLike, 'Pedido criado pelo agente (confirmado no painel)!');
+};
+
+// Prévia (sem gravar nada) usada pelo agente para mostrar o total correto na
+// tela de confirmação: roda a mesma validação e o mesmo cálculo do pedido real.
+exports.calcularPreviaPedido = async (pedido) => {
+    const erros = validarEstrutura(pedido);
+    if (erros.length > 0) return { erro: erros.join(' ') };
+    const [{ erros: errosItens, itensProcessados }, config] = await Promise.all([processarItens(pedido.itens), Configuracao.obter()]);
+    if (errosItens.length > 0) return { erro: errosItens.join(' ') };
+    const taxa = pedido.tipo_entrega === 'entrega' ? Number(config.taxa_entrega || 0) : 0;
+    const subtotal = itensProcessados.reduce((s, i) => s + i.preco_unitario * i.quantidade, 0);
+    return {
+        total: subtotal + taxa,
+        taxa,
+        itens: itensProcessados.map(i => ({
+            quantidade: i.quantidade,
+            preco_unitario: i.preco_unitario,
+            descricao: i.tipo_item === 'pizza'
+                ? `Pizza ${i.fatias} fatias (${i.sabores.join(' + ')})${i.borda ? ', borda ' + i.borda : ''}`
+                : i.nome_item
+        }))
+    };
+};
