@@ -1179,3 +1179,18 @@ button:focus-visible, .linha-produto:focus-visible { border-radius: 8px; }
 .linha-produto-simples { gap: 10px; }
 .linha-produto-simples .linha-produto-imagem { width: 52px; height: 52px; }
 #sheet-preco.card-preco, #sheet-preco { transform: none; }
+
+/* correção: barra de categorias opaca e colada logo abaixo do topo (altura medida no JS) */
+.chips-categoria {
+    top: calc(var(--altura-topo, 80px) - 1px);
+    background: #fff;
+    border-bottom: 1px solid #e3d6b3;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+@media (min-width: 900px) {
+    .chips-categoria { background: #fff; border-bottom: 1px solid #e3d6b3; }
+}
+.secao-categoria { scroll-margin-top: calc(var(--altura-topo, 80px) + 64px); }
+@media (min-width: 900px) {
+    .chips-categoria { max-width: none; margin: 0; padding-left: calc((100vw - 680px) / 2 + 16px); padding-right: calc((100vw - 680px) / 2 + 16px); }
+}

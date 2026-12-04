@@ -21,7 +21,19 @@ let CUPOM_APLICADO = null; // { codigo, tipo, valor, desconto } - null se nenhum
 // já na ordem definida no painel: [{ id, nome, ordem }]
 let SECOES = [];
 
+// A barra de categorias gruda logo abaixo do topo. A altura do topo muda (nome em 1 ou 2 linhas,
+// celular ou computador), então é medida de verdade em vez de fixada no CSS.
+function medirTopo() {
+    const topo = document.querySelector('.topo-loja');
+    if (!topo) return;
+    const ajustar = () => document.documentElement.style.setProperty('--altura-topo', topo.offsetHeight + 'px');
+    ajustar();
+    if (window.ResizeObserver) new ResizeObserver(ajustar).observe(topo);
+    window.addEventListener('resize', ajustar);
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+    medirTopo();
     aplicarIcones();
     await Promise.all([carregarSecoes(), carregarProdutos(), carregarPrecos(), carregarPromocoes(), carregarStatusLoja(), carregarImagensTamanho()]);
     renderizarCardapio();
