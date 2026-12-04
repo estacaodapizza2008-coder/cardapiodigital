@@ -65,6 +65,12 @@ if (origensPermitidas.length === 0) {
 }
 
 const app = express();
+
+// O Render coloca UM proxy na frente do servidor e manda o IP real do visitante
+// no cabeçalho X-Forwarded-For. Sem isto, os limites de requisição (login,
+// pedidos, assistente) enxergariam todo mundo como o mesmo IP, o do proxy, e
+// um único abuso bloquearia todos os clientes ao mesmo tempo.
+app.set('trust proxy', 1);
 app.use(cors(configCors));
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }

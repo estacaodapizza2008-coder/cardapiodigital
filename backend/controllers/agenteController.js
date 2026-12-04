@@ -19,7 +19,7 @@ const { PrecoPizza, FATIAS_VALIDAS } = require('../models/PrecoPizza');
 const cache = require('../utils/cache');
 const { criarPedidoPeloAgente } = require('./pedidosController');
 
-const MODELO = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODELO = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const URL_GEMINI = (modelo) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`;
 const MAX_VOLTAS = 6;                 // quantas vezes o modelo pode chamar ferramentas numa mensagem
 const MAX_HISTORICO = 12;             // mensagens anteriores aceitas
