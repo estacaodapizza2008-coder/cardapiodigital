@@ -21,6 +21,7 @@ const cuponsRoutes = require('./routes/cupons');
 const promocoesRoutes = require('./routes/promocoes');
 const secoesRoutes = require('./routes/secoes');
 const agenteRoutes = require('./routes/agente');
+const pushRoutes = require('./routes/push');
 
 // ---------- Verificações de segurança na inicialização ----------
 // No Render a variável RENDER vem como "true" sozinha; NODE_ENV cobre outros
@@ -124,6 +125,7 @@ app.use('/api/cupons', cuponsRoutes);
 app.use('/api/promocoes', promocoesRoutes);
 app.use('/api/secoes-cardapio', secoesRoutes);
 app.use('/api/agente', agenteRoutes);
+app.use('/api/push', pushRoutes);
 
 app.get('/api/status', (req, res) => {
     res.json({ status: 'online' });

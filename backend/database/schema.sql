@@ -257,3 +257,15 @@ INSERT INTO produtos (nome, tipo, preco_base, disponivel) VALUES
 ('Chocolate', 'borda', 0, TRUE),
 ('Coca-Cola 2L', 'bebida', 0, TRUE),
 ('Guaraná 2L', 'bebida', 0, TRUE);
+
+-- Avisos (push) do pedido no celular do cliente (ver migracao_inscricoes_push.sql)
+CREATE TABLE IF NOT EXISTS inscricoes_push (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    pedido_id INT NOT NULL,
+    endpoint VARCHAR(512) NOT NULL,
+    p256dh VARCHAR(128) NOT NULL,
+    auth VARCHAR(64) NOT NULL,
+    criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_inscricoes_push_endpoint (endpoint),
+    KEY idx_inscricoes_push_pedido (pedido_id)
+);

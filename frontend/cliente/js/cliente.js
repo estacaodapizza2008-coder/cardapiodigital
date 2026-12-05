@@ -976,7 +976,7 @@ function mostrarTelaSucesso(resultado, formaPagamento, nome) {
 
     document.getElementById('sheet-fundo-sucesso').classList.remove('oculto');
     // Botão de avisos só aparece onde o navegador suporta e ainda não foi decidido
-    document.getElementById('bloco-avisos').classList.toggle('oculto', !('Notification' in window) || Notification.permission !== 'default');
+    prepararBlocoAvisos();
 }
 
 function copiarChavePix() {
@@ -1255,6 +1255,7 @@ function iniciarAcompanhamento(pedido) {
     salvarPedidoAtivo();
     mostrarFaixaPedido();
     conectarSocketPedido();
+    inscreverPushSilencioso();
     clearInterval(intervaloBackupPedido);
     intervaloBackupPedido = setInterval(consultarStatusPedido, 30000);
 }
@@ -1299,14 +1300,6 @@ function avisarCliente(status) {
     temporizadorAviso = setTimeout(fecharAvisoPedido, 12000);
     try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* ignora */ }
     tocarSomAviso();
-    // Notificação do sistema (só se o cliente permitiu e está com a página em segundo plano)
-    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-        const opcoes = { body: t.aviso, icon: '../imagens/logo.png', tag: 'pedido-' + pedidoAtivo.id, renotify: true };
-        const titulo = `Estação da Pizza - ${t.faixa}`;
-        navigator.serviceWorker && navigator.serviceWorker.getRegistration('./')
-            .then(reg => reg ? reg.showNotification(titulo, opcoes) : new Notification(titulo, opcoes))
-            .catch(() => { try { new Notification(titulo, opcoes); } catch { /* ignora */ } });
-    }
 }
 
 function tocarSomAviso() {
@@ -1324,12 +1317,63 @@ function tocarSomAviso() {
     } catch { /* navegador bloqueou o som: o aviso na tela já basta */ }
 }
 
+// ---------- Avisos no celular (push), mesmo com o site fechado ----------
+// O navegador guarda uma "inscrição" que o servidor usa para enviar a
+// notificação. Ela vale só para este pedido e é guardada no servidor.
+function aparelhoSuportaPush() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+function chaveParaBytes(base64url) {
+    const b64 = (base64url + '='.repeat((4 - base64url.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+}
+
+async function inscreverPush(pedido) {
+    const { chave } = await apiFetch('/push/chave');
+    await navigator.serviceWorker.register('sw.js');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(chave) });
+    await apiFetch(`/push/inscrever/${pedido.id}`, {
+        method: 'POST', headers: { 'X-Acompanhamento': pedido.token }, body: JSON.stringify(sub.toJSON())
+    });
+}
+
+// Mostra o botão certo na tela de pedido confirmado
+function prepararBlocoAvisos() {
+    const bloco = document.getElementById('bloco-avisos'), iphone = document.getElementById('bloco-avisos-iphone');
+    bloco.classList.add('oculto'); iphone.classList.add('oculto');
+    document.getElementById('avisos-resultado').classList.add('oculto');
+    const ehIphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (!aparelhoSuportaPush()) { if (ehIphone && !instalado) iphone.classList.remove('oculto'); return; }
+    if (Notification.permission === 'denied') return;
+    if (Notification.permission === 'granted') { inscreverPushSilencioso(); return; }
+    // Só mostra o botão se a loja já configurou os avisos no servidor
+    apiFetch('/push/chave').then(() => bloco.classList.remove('oculto')).catch(() => {});
+}
+
+// Cliente que já autorizou antes: inscreve este pedido sem perguntar de novo
+function inscreverPushSilencioso() {
+    if (pedidoAtivo && aparelhoSuportaPush() && Notification.permission === 'granted') inscreverPush(pedidoAtivo).catch(() => {});
+}
+
 async function ativarAvisosCelular() {
+    const botao = document.getElementById('btn-ativar-avisos');
+    const resultado = document.getElementById('avisos-resultado');
+    botao.disabled = true;
     try {
-        if ('serviceWorker' in navigator) await navigator.serviceWorker.register('sw.js');
-        await Notification.requestPermission();
-    } catch { /* ignora */ }
-    document.getElementById('bloco-avisos').classList.add('oculto');
+        const permissao = await Notification.requestPermission(); // precisa vir de um toque do cliente
+        if (permissao !== 'granted') throw new Error('Você não permitiu os avisos. Dá para mudar isso nas configurações do navegador.');
+        await inscreverPush(pedidoAtivo);
+        botao.classList.add('oculto');
+        resultado.textContent = 'Pronto! Vamos avisar no seu celular a cada etapa do pedido.';
+    } catch (err) {
+        botao.disabled = false;
+        resultado.textContent = err.message || 'Não foi possível ativar os avisos agora.';
+    }
+    resultado.classList.remove('oculto');
 }
 
 // Atualiza sozinho enquanto a ficha estiver aberta, sem precisar recarregar

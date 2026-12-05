@@ -1,4 +1,5 @@
 const tokenAcompanhamento = require('../utils/tokenAcompanhamento');
+const { notificarStatus } = require('./pushController');
 
 function lerSabores(valor) {
   if (valor == null || valor === '') return null;
@@ -505,6 +506,8 @@ exports.atualizarStatus = async (req, res) => {
         // Equipe: painel e cozinha atualizam. Cliente: só a sala do próprio pedido.
         io.to('equipe').emit('statusAtualizado', { pedidoId: req.params.id, status: req.body.status });
         io.to(`pedido:${Number(req.params.id)}`).emit('statusPedido', { status: req.body.status });
+        // Notificação push: chega no celular do cliente mesmo com o site fechado
+        notificarStatus(Number(req.params.id), req.body.status);
 
         res.json({ mensagem: 'Status atualizado com sucesso.' });
     } catch (err) {

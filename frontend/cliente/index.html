@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Estação da Pizza - Cardápio</title>
     <meta name="theme-color" content="#084F30">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="../imagens/icone-192.png">
     <!-- Fontes do cardápio (Barlow = letreiro de estação; Caveat = a caneta dos preços do cardápio de papel) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -166,10 +168,14 @@
                 </a>
             </div>
             <div id="bloco-avisos" class="oculto">
-                <p class="aviso-pix">Quer ser avisado quando o pedido mudar de etapa?</p>
-                <button id="btn-ativar-avisos" class="botao-principal">Avisar no celular</button>
+                <p class="aviso-pix">Receba um aviso no celular quando o pedido mudar de etapa, mesmo com o site fechado:</p>
+                <button id="btn-ativar-avisos" class="botao-principal">Ativar avisos no celular</button>
+                <p id="avisos-resultado" class="dica-acompanhar oculto"></p>
             </div>
-            <p class="dica-acompanhar">Deixe esta página aberta: o status do seu pedido muda aqui sozinho, e você também pode ver em "Pedido".</p>
+            <div id="bloco-avisos-iphone" class="oculto">
+                <p class="aviso-pix">Para receber avisos no iPhone: toque em <strong>Compartilhar</strong>, escolha <strong>Adicionar à Tela de Início</strong> e abra o cardápio por esse ícone.
+            </div>
+            <p class="dica-acompanhar">O status do seu pedido também muda aqui sozinho, e você pode ver quando quiser em "Pedido".</p>
             <button id="btn-fechar-sucesso" class="botao-principal btn-secundario">Fechar</button>
         </div>
     </div>
