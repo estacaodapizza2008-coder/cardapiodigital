@@ -58,7 +58,7 @@ const origensPermitidas = (process.env.FRONTEND_ORIGINS || '')
 const configCors = {
     origin: origensPermitidas.length > 0 ? origensPermitidas : '*',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Acompanhamento']
 };
 if (origensPermitidas.length === 0) {
     configuracaoInsegura('FRONTEND_ORIGINS não definida - o CORS ficaria liberado para qualquer site.');

@@ -24,6 +24,14 @@
         <button class="icone-busca" id="btn-busca" aria-label="Buscar"><span class="icone" data-icone="busca"></span></button>
     </header>
 
+    <!-- Faixa do pedido em andamento: aparece depois que o cliente faz o pedido e muda sozinha -->
+    <button type="button" class="faixa-pedido oculto" id="faixa-pedido" aria-live="polite">
+        <span class="faixa-pedido-numero" id="faixa-pedido-numero"></span>
+        <span class="faixa-pedido-texto" id="faixa-pedido-texto"></span>
+        <span class="faixa-pedido-ver">Ver</span>
+    </button>
+    <div class="aviso-pedido oculto" id="aviso-pedido" role="status" aria-live="assertive"></div>
+
     <div class="faixa-status" id="faixa-status">Carregando horário...</div>
     <div class="faixa-promocao oculto" id="faixa-promocao"></div>
 
@@ -157,6 +165,11 @@
                     <span class="icone" data-icone="whatsapp"></span> Enviar Comprovante no WhatsApp
                 </a>
             </div>
+            <div id="bloco-avisos" class="oculto">
+                <p class="aviso-pix">Quer ser avisado quando o pedido mudar de etapa?</p>
+                <button id="btn-ativar-avisos" class="botao-principal">Avisar no celular</button>
+            </div>
+            <p class="dica-acompanhar">Deixe esta página aberta: o status do seu pedido muda aqui sozinho, e você também pode ver em "Pedido".</p>
             <button id="btn-fechar-sucesso" class="botao-principal btn-secundario">Fechar</button>
         </div>
     </div>

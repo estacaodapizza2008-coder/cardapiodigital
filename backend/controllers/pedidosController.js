@@ -1,3 +1,5 @@
+const tokenAcompanhamento = require('../utils/tokenAcompanhamento');
+
 function lerSabores(valor) {
   if (valor == null || valor === '') return null;
   if (typeof valor !== 'string') return valor; // já veio como objeto/array (coluna jsonb)
@@ -248,6 +250,7 @@ function respostaPedidoExistente(existente, mensagemSucesso) {
             total: Number(existente.total),
             taxa_entrega: Number(existente.taxa_entrega),
             desconto: Number(existente.desconto),
+            token_acompanhamento: tokenAcompanhamento.gerar(existente.id),
             repetido: true
         }
     };
@@ -332,7 +335,10 @@ async function processarECriarPedido(req, mensagemSucesso) {
     }
 
     const io = req.app.get('io');
-    io.emit('novoPedido', {
+    // Só a equipe (admin/cozinha) recebe 'novoPedido'. Nunca io.emit solto: os
+    // clientes também usam socket (avisos do próprio pedido) e não podem ver
+    // pedidos dos outros.
+    io.to('equipe').emit('novoPedido', {
         pedidoId,
         numeroPedidoDia,
         cliente_nome: req.body.cliente_nome,
@@ -340,7 +346,7 @@ async function processarECriarPedido(req, mensagemSucesso) {
         total
     });
 
-    return { status: 201, corpo: { mensagem: mensagemSucesso, pedidoId, numeroPedidoDia, total, taxa_entrega: taxaEntrega, desconto } };
+    return { status: 201, corpo: { mensagem: mensagemSucesso, pedidoId, numeroPedidoDia, total, taxa_entrega: taxaEntrega, desconto, token_acompanhamento: tokenAcompanhamento.gerar(pedidoId) } };
 }
 
 exports.criarPedido = async (req, res) => {
@@ -386,6 +392,26 @@ exports.criarPedidoAdmin = async (req, res) => {
 // juntos, não só o telefone) e recebe o status do pedido mais recente com
 // esses dados. Só devolve o que o próprio cliente já sabe do pedido dele -
 // nada de expor dados de outros pedidos.
+// O que o cliente pode ver do próprio pedido (nada de dados de outros pedidos).
+function dadosRastreio(pedido) {
+    return {
+        id: pedido.id,
+        token_acompanhamento: tokenAcompanhamento.gerar(pedido.id),
+        numero_pedido_dia: pedido.numero_pedido_dia,
+        status: pedido.status,
+        tipo_entrega: pedido.tipo_entrega,
+        criado_em: pedido.criado_em,
+        total: pedido.total,
+        itens: pedido.itens.map(item => ({
+            tipo_item: item.tipo_item,
+            nome_item: item.nome_item,
+            sabores: lerSabores(item.sabores),
+            fatias: item.fatias,
+            quantidade: item.quantidade
+        }))
+    };
+}
+
 exports.rastrearPedido = async (req, res) => {
     const digitos = String(req.query.telefone || '').replace(/\D/g, '');
     const nome = String(req.query.nome || '').trim();
@@ -403,21 +429,8 @@ exports.rastrearPedido = async (req, res) => {
             return res.status(404).json({ erro: 'Nenhum pedido encontrado com esse nome e telefone.' });
         }
 
-        res.json({
-    numero_pedido_dia: pedido.numero_pedido_dia,
-    status: pedido.status,
-    tipo_entrega: pedido.tipo_entrega,
-    criado_em: pedido.criado_em,
-    total: pedido.total,
-    itens: pedido.itens.map(item => ({
-        tipo_item: item.tipo_item,
-        nome_item: item.nome_item,
-        sabores: lerSabores(item.sabores),
-        fatias: item.fatias,
-        quantidade: item.quantidade
-    }))
-});
-    } catch (err) {
+        res.json(dadosRastreio(pedido));
+        } catch (err) {
         console.error('Erro ao rastrear pedido:', err.message);
         res.status(500).json({ erro: 'Erro ao buscar o pedido.' });
     }
@@ -489,7 +502,9 @@ exports.atualizarStatus = async (req, res) => {
         await Pedido.atualizarStatus(req.params.id, req.body.status);
 
         const io = req.app.get('io');
-        io.emit('statusAtualizado', { pedidoId: req.params.id, status: req.body.status });
+        // Equipe: painel e cozinha atualizam. Cliente: só a sala do próprio pedido.
+        io.to('equipe').emit('statusAtualizado', { pedidoId: req.params.id, status: req.body.status });
+        io.to(`pedido:${Number(req.params.id)}`).emit('statusPedido', { status: req.body.status });
 
         res.json({ mensagem: 'Status atualizado com sucesso.' });
     } catch (err) {
@@ -549,4 +564,21 @@ exports.calcularPreviaPedido = async (pedido) => {
                 : i.nome_item
         }))
     };
+};
+
+// Reabre o acompanhamento do pedido que o cliente acabou de fazer, usando a
+// chave de acompanhamento (header X-Acompanhamento) em vez de nome+telefone.
+exports.acompanharPedido = async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || tokenAcompanhamento.verificar(req.get('x-acompanhamento')) !== id) {
+        return res.status(401).json({ erro: 'Acompanhamento expirado. Busque seu pedido pelo nome e telefone.' });
+    }
+    try {
+        const pedido = await Pedido.buscarPorId(id);
+        if (!pedido) return res.status(404).json({ erro: 'Pedido não encontrado.' });
+        res.json(dadosRastreio(pedido));
+    } catch (err) {
+        console.error('Erro ao acompanhar pedido:', err.message);
+        res.status(500).json({ erro: 'Erro ao buscar o pedido.' });
+    }
 };

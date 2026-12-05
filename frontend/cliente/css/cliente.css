@@ -1194,3 +1194,19 @@ button:focus-visible, .linha-produto:focus-visible { border-radius: 8px; }
 @media (min-width: 900px) {
     .chips-categoria { max-width: none; margin: 0; padding-left: calc((100vw - 680px) / 2 + 16px); padding-right: calc((100vw - 680px) / 2 + 16px); }
 }
+
+/* ---------- Pedido em andamento (faixa + aviso) ---------- */
+.faixa-pedido {
+    display: flex; align-items: center; gap: 10px; width: 100%; border: 0; cursor: pointer; text-align: left;
+    padding: 10px 16px; background: var(--cor-dourado); color: #3b2a00; font-family: var(--fonte-corpo); font-size: 15px; min-height: 44px;
+}
+.faixa-pedido-numero { font-family: var(--fonte-display); font-weight: 700; font-size: 18px; letter-spacing: .03em; text-transform: uppercase; }
+.faixa-pedido-texto { flex: 1; font-weight: 600; }
+.faixa-pedido-ver { font-weight: 700; text-decoration: underline; }
+.aviso-pedido {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 300; width: min(92vw, 420px);
+    background: var(--cor-verde-escuro); color: #fff; padding: 14px 16px; border-radius: 12px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0,0,0,.3); font-weight: 600; line-height: 1.3; border-left: 6px solid var(--cor-dourado);
+}
+.dica-acompanhar { font-size: 14px; color: var(--cor-texto-suave); margin: 10px 0; }
+.faixa-pedido.oculto, .aviso-pedido.oculto { display: none; }

@@ -1,18 +1,28 @@
+// Preço no padrão brasileiro: 18,00 (vírgula) e 1.234,50 (ponto nos milhares).
 function brl(valor) {
     return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 let PRODUTOS = { sabores: [], bordas: [], bebidas: [], outros: [] };
 let PRECOS_PIZZA = [];
-let PROMOCOES = []; 
+let PROMOCOES = []; // promoções ativas: pizza de tamanho/sabores fixos e preço "de/por"
 let CONFIG_LOJA = {};
-let IMAGENS_TAMANHO = {};
-let CARRINHO = []; 
+let IMAGENS_TAMANHO = {}; // { 4: 'data:image/...', 6: ..., ... } - base64 vindo do banco
+let CARRINHO = []; // itens acumulados: { tipo_item, pizza_categoria, fatias, sabor_ids, borda_id, quantidade, _nome, _preco }
+// { categoriaAtiva, fatias, selecionados } - contexto da ficha de produto aberta.
+// "categoriaAtiva" é só a aba visível no momento; "selecionados" é um Map
+// sabor_id -> categoria com TODOS os sabores escolhidos, de qualquer aba,
+// que é o que permite montar uma pizza com sabores de categorias diferentes
+// (ex: 1 tradicional + 1 doce) sem perder a marcação ao trocar de aba.
 let SABOR_ATUAL = null;
-let CUPOM_APLICADO = null;
+let CUPOM_APLICADO = null; // { codigo, tipo, valor, desconto } - null se nenhum cupom válido aplicado
+
+// Seções do cardápio (Tradicional, Especial, Doce... ou as que o admin criar),
+// já na ordem definida no painel: [{ id, nome, ordem }]
 let SECOES = [];
 
-
+// A barra de categorias gruda logo abaixo do topo. A altura do topo muda (nome em 1 ou 2 linhas,
+// celular ou computador), então é medida de verdade em vez de fixada no CSS.
 function medirTopo() {
     const topo = document.querySelector('.topo-loja');
     if (!topo) return;
@@ -28,6 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await Promise.all([carregarSecoes(), carregarProdutos(), carregarPrecos(), carregarPromocoes(), carregarStatusLoja(), carregarImagensTamanho()]);
     renderizarCardapio();
     configurarEventos();
+    retomarAcompanhamento();
 });
 
 // Preenche todo <span class="icone" data-icone="NOME"> com o SVG de icones.js
@@ -921,6 +932,10 @@ async function confirmarPedido() {
         salvarDadosCliente({ nome, telefone, endereco });
         document.getElementById('som-confirmacao').play().catch(() => {});
         mostrarTelaSucesso(resultado, formaPagamento, nome);
+        iniciarAcompanhamento({
+            id: resultado.pedidoId, numero: resultado.numeroPedidoDia,
+            token: resultado.token_acompanhamento, tipo_entrega: payload.tipo_entrega, status: 'pendente'
+        });
     } catch (err) {
         const semResposta = err.name === 'AbortError' || err instanceof TypeError;
         if (semResposta) {
@@ -960,6 +975,8 @@ function mostrarTelaSucesso(resultado, formaPagamento, nome) {
     }
 
     document.getElementById('sheet-fundo-sucesso').classList.remove('oculto');
+    // Botão de avisos só aparece onde o navegador suporta e ainda não foi decidido
+    document.getElementById('bloco-avisos').classList.toggle('oculto', !('Notification' in window) || Notification.permission !== 'default');
 }
 
 function copiarChavePix() {
@@ -1056,6 +1073,12 @@ const ETAPAS_STATUS = ['pendente', 'preparo', 'saiu_entrega', 'entregue'];
 
 function abrirRastreioPedido() {
     document.getElementById('sheet-fundo-rastreio').classList.remove('oculto');
+    // Tem pedido em andamento neste aparelho? Abre direto nele, sem pedir nome e telefone.
+    if (pedidoAtivo && pedidoAtivo.token) {
+        apiFetch(`/pedidos/${pedidoAtivo.id}/acompanhar`, { headers: { 'X-Acompanhamento': pedidoAtivo.token } })
+            .then(pedido => { exibirResultadoRastreio(pedido); aplicarStatusPedido(pedido.status, false); })
+            .catch(() => { /* chave vencida: segue com o formulário normal */ });
+    }
 }
 
 function fecharRastreioPedido() {
@@ -1096,7 +1119,9 @@ async function buscarPedidoRastreio() {
     try {
         const pedido = await apiFetch(`/pedidos/rastrear?nome=${encodeURIComponent(nome)}&telefone=${encodeURIComponent(telefone)}`);
         exibirResultadoRastreio(pedido);
-        iniciarPollingRastreio(pedido.id);
+        if (pedido.status !== 'entregue') {
+            iniciarAcompanhamento({ id: pedido.id, numero: pedido.numero_pedido_dia, token: pedido.token_acompanhamento, tipo_entrega: pedido.tipo_entrega, status: pedido.status });
+        }
     } catch (err) {
         erroEl.textContent = err.message || 'Nenhum pedido encontrado com esse nome e telefone.';
         erroEl.classList.remove('oculto');
@@ -1137,6 +1162,174 @@ function atualizarEtapaStatus(status) {
         etapa.classList.toggle('concluida', indiceEtapa < indiceAtual);
         etapa.classList.toggle('atual', indiceEtapa === indiceAtual);
     });
+}
+
+// ---------- Avisos do pedido (tempo real) ----------
+// O servidor avisa pelo socket assim que a pizzaria muda a etapa do pedido
+// (recebido -> em preparo -> saiu para entrega/pronto -> entregue). Se o
+// socket cair ou demorar (servidor dormindo no plano gratuito), uma consulta
+// a cada 30s e ao voltar para a página garante que o status não fica parado.
+const CHAVE_PEDIDO_ATIVO = 'pizzaria_pedido_ativo';
+const VALIDADE_PEDIDO_ATIVO_MS = 12 * 60 * 60 * 1000;
+let pedidoAtivo = null;
+let socketPedido = null;
+let intervaloBackupPedido = null;
+let temporizadorAviso = null;
+
+function lerPedidoAtivoSalvo() {
+    try {
+        const p = JSON.parse(localStorage.getItem(CHAVE_PEDIDO_ATIVO) || 'null');
+        if (!p || !p.id || !p.token || Date.now() - p.inicio > VALIDADE_PEDIDO_ATIVO_MS) return null;
+        return p;
+    } catch { return null; }
+}
+function salvarPedidoAtivo() {
+    try { localStorage.setItem(CHAVE_PEDIDO_ATIVO, JSON.stringify(pedidoAtivo)); } catch { /* navegador sem armazenamento */ }
+}
+function esquecerPedidoAtivo() {
+    pedidoAtivo = null;
+    try { localStorage.removeItem(CHAVE_PEDIDO_ATIVO); } catch { /* ignora */ }
+    if (socketPedido) { socketPedido.disconnect(); socketPedido = null; }
+    clearInterval(intervaloBackupPedido); intervaloBackupPedido = null;
+    document.getElementById('faixa-pedido').classList.add('oculto');
+}
+
+function textoDoStatus(status, tipoEntrega) {
+    const retirada = tipoEntrega === 'retirada';
+    return ({
+        pendente: { faixa: 'Pedido recebido', aviso: 'Recebemos seu pedido!' },
+        preparo: { faixa: 'Em preparo', aviso: 'Seu pedido está sendo preparado!' },
+        saiu_entrega: retirada
+            ? { faixa: 'Pronto para retirar', aviso: 'Seu pedido está pronto. Pode vir buscar!' }
+            : { faixa: 'Saiu para entrega', aviso: 'Seu pedido saiu para entrega!' },
+        entregue: { faixa: retirada ? 'Retirado' : 'Entregue', aviso: 'Bom apetite! Obrigado pela preferência.' }
+    })[status];
+}
+
+function mostrarFaixaPedido() {
+    if (!pedidoAtivo) return;
+    const t = textoDoStatus(pedidoAtivo.status, pedidoAtivo.tipo_entrega);
+    if (!t) return;
+    document.getElementById('faixa-pedido-numero').textContent = `Pedido #${String(pedidoAtivo.numero).padStart(4, '0')}`;
+    document.getElementById('faixa-pedido-texto').textContent = t.faixa;
+    document.getElementById('faixa-pedido').classList.remove('oculto');
+}
+
+function carregarSocketIo() {
+    if (window.io) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.socket.io/4.7.2/socket.io.min.js';
+        s.onload = resolve; s.onerror = reject;
+        document.head.appendChild(s);
+    });
+}
+
+async function conectarSocketPedido() {
+    if (socketPedido || !pedidoAtivo) return;
+    try {
+        await carregarSocketIo();
+        socketPedido = io(SOCKET_URL, { auth: { token: pedidoAtivo.token }, reconnectionDelayMax: 15000 });
+        socketPedido.on('statusPedido', ({ status }) => aplicarStatusPedido(status, true));
+        // Ao (re)conectar, confere o status: pode ter mudado enquanto estava offline
+        socketPedido.on('connect', consultarStatusPedido);
+        socketPedido.on('connect_error', (err) => {
+            // Chave vencida/recusada: para de tentar; a consulta a cada 30s continua
+            if (/Token/.test(err.message) && socketPedido) { socketPedido.disconnect(); }
+        });
+    } catch { /* sem socket: fica só na consulta periódica */ }
+}
+
+async function consultarStatusPedido() {
+    if (!pedidoAtivo) return;
+    try {
+        const { status } = await apiFetch(`/pedidos/${pedidoAtivo.id}/status`);
+        aplicarStatusPedido(status, true);
+    } catch { /* tenta na próxima rodada */ }
+}
+
+function iniciarAcompanhamento(pedido) {
+    if (!pedido || !pedido.id || !pedido.token) return;
+    if (pedidoAtivo && pedidoAtivo.id !== pedido.id && socketPedido) { socketPedido.disconnect(); socketPedido = null; }
+    pedidoAtivo = { ...pedido, inicio: pedidoAtivo && pedidoAtivo.id === pedido.id ? pedidoAtivo.inicio : Date.now() };
+    salvarPedidoAtivo();
+    mostrarFaixaPedido();
+    conectarSocketPedido();
+    clearInterval(intervaloBackupPedido);
+    intervaloBackupPedido = setInterval(consultarStatusPedido, 30000);
+}
+
+function retomarAcompanhamento() {
+    document.getElementById('faixa-pedido').addEventListener('click', () => { fecharAvisoPedido(); abrirRastreioPedido(); });
+    document.getElementById('aviso-pedido').addEventListener('click', fecharAvisoPedido);
+    document.getElementById('btn-ativar-avisos').addEventListener('click', ativarAvisosCelular);
+    // Voltou para a aba/app (celular costuma suspender a conexão em segundo plano)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { consultarStatusPedido(); conectarSocketPedido(); } });
+    const salvo = lerPedidoAtivoSalvo();
+    if (!salvo) { try { localStorage.removeItem(CHAVE_PEDIDO_ATIVO); } catch { /* ignora */ } return; }
+    if (salvo.status === 'entregue') { esquecerPedidoAtivo(); return; }
+    iniciarAcompanhamento(salvo);
+    consultarStatusPedido();
+}
+
+// Aplica um status (vindo do socket, da consulta ou da ficha). Só avisa o
+// cliente quando o status realmente mudou, para não repetir o aviso.
+function aplicarStatusPedido(status, avisar) {
+    if (!pedidoAtivo || !textoDoStatus(status, pedidoAtivo.tipo_entrega)) return;
+    const mudou = pedidoAtivo.status !== status;
+    pedidoAtivo.status = status;
+    salvarPedidoAtivo();
+    mostrarFaixaPedido();
+    atualizarEtapaStatus(status);
+    if (mudou && avisar) avisarCliente(status);
+    if (status === 'entregue') setTimeout(esquecerPedidoAtivo, 15000);
+}
+
+function fecharAvisoPedido() {
+    clearTimeout(temporizadorAviso);
+    document.getElementById('aviso-pedido').classList.add('oculto');
+}
+
+function avisarCliente(status) {
+    const t = textoDoStatus(status, pedidoAtivo.tipo_entrega);
+    const el = document.getElementById('aviso-pedido');
+    el.textContent = `Pedido #${String(pedidoAtivo.numero).padStart(4, '0')}: ${t.aviso}`;
+    el.classList.remove('oculto');
+    clearTimeout(temporizadorAviso);
+    temporizadorAviso = setTimeout(fecharAvisoPedido, 12000);
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* ignora */ }
+    tocarSomAviso();
+    // Notificação do sistema (só se o cliente permitiu e está com a página em segundo plano)
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        const opcoes = { body: t.aviso, icon: '../imagens/logo.png', tag: 'pedido-' + pedidoAtivo.id, renotify: true };
+        const titulo = `Estação da Pizza - ${t.faixa}`;
+        navigator.serviceWorker && navigator.serviceWorker.getRegistration('./')
+            .then(reg => reg ? reg.showNotification(titulo, opcoes) : new Notification(titulo, opcoes))
+            .catch(() => { try { new Notification(titulo, opcoes); } catch { /* ignora */ } });
+    }
+}
+
+function tocarSomAviso() {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [660, 880].forEach((freq, i) => {
+            const osc = ctx.createOscillator(), ganho = ctx.createGain();
+            osc.frequency.value = freq; osc.type = 'sine';
+            ganho.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.18);
+            ganho.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.18 + 0.02);
+            ganho.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.18 + 0.16);
+            osc.connect(ganho).connect(ctx.destination);
+            osc.start(ctx.currentTime + i * 0.18); osc.stop(ctx.currentTime + i * 0.18 + 0.18);
+        });
+    } catch { /* navegador bloqueou o som: o aviso na tela já basta */ }
+}
+
+async function ativarAvisosCelular() {
+    try {
+        if ('serviceWorker' in navigator) await navigator.serviceWorker.register('sw.js');
+        await Notification.requestPermission();
+    } catch { /* ignora */ }
+    document.getElementById('bloco-avisos').classList.add('oculto');
 }
 
 // Atualiza sozinho enquanto a ficha estiver aberta, sem precisar recarregar

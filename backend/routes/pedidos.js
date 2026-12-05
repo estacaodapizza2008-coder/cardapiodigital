@@ -19,6 +19,10 @@ router.get('/rastrear', limitarBuscaCliente, pedidosController.rastrearPedido);
 
 // Público: polling leve do status (só pendente/preparo/saiu_entrega/entregue,
 // sem dado pessoal), usado pela mesma tela pra atualizar sozinha.
+// Público, mas só com a chave de acompanhamento daquele pedido (header
+// X-Acompanhamento): reabre a ficha do pedido sem pedir nome e telefone.
+router.get('/:id/acompanhar', limitarStatusPedido, pedidosController.acompanharPedido);
+
 router.get('/:id/status', limitarStatusPedido, pedidosController.statusPublico);
 
 // Admin: cria pedido manualmente pelo painel
